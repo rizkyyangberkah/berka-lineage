@@ -1,0 +1,82 @@
+name: lineage-impact
+on:
+  pull_request:
+    paths: ["dbt_project/**", "governance/**"]
+
+permissions:
+  contents: read
+  pull-requests: write   # to post the report as a PR comment
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR (head)
+        uses: actions/checkout@v5
+        with:
+          path: head
+      - name: Checkout target branch (base)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/cache@v4
+        with:
+          path: head/data/raw
+          key: berka-${{ hashFiles('head/data/berka.lock.json') }}
+
+      # Tooling and raw data always come from head; only the dbt project differs between builds.
+      - name: Build lineage for base and head
+        working-directory: head
+        run: |
+          uv sync --frozen
+          export BERKA_RAW_PATH="$PWD/data/raw.duckdb"
+          uv run python scripts/fetch_data.py
+          for side in base head; do
+            export DUCKDB_PATH="$RUNNER_TEMP/$side.duckdb"
+            uv run dbt build --project-dir ../$side/dbt_project --profiles-dir ../$side/dbt_project --quiet
+            uv run dbt docs generate --project-dir ../$side/dbt_project --profiles-dir ../$side/dbt_project --quiet
+            uv run python -m lineage build --project-dir ../$side/dbt_project --out "$RUNNER_TEMP/$side.json"
+          done
+
+      - name: Impact analysis
+        id: impact
+        continue-on-error: true
+        working-directory: head
+        run: |
+          uv run python -m lineage impact \
+            --base "$RUNNER_TEMP/base.json" --head "$RUNNER_TEMP/head.json" \
+            --registry governance/column_registry.yml \
+            --out "$RUNNER_TEMP/impact.md" --fail-on-violation
+          
+      - name: Job summary
+        if: always()
+        run: cat "$RUNNER_TEMP/impact.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update PR comment
+        # PRs from forks get a read-only token; the job summary above still works for them.
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        env:
+          REPORT: ${{ runner.temp }}/impact.md
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync(process.env.REPORT, 'utf8');
+            const marker = '<!-- lineage-impact-report -->';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const mine = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker));
+            if (mine) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: mine.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Fail on new policy violations
+        if: steps.impact.outcome == 'failure'
+        run: |
+          echo "::error::This PR introduces classification policy violations. See the PR comment."
+          exit 1

@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: berka
+    description: PKDD'99 Financial dataset (real, anonymized Czech bank data, 1993-1998). All columns VARCHAR.
+    database: raw
+    schema: main
+    tables:
+      - name: account
+      - name: card
+      - name: client
+        description: birth_number encodes birth date and sex (women have month + 50), like a national ID.
+      - name: disp
+        description: Disposition, links clients to accounts (OWNER or DISPONENT).
+      - name: district
+        description: Demographics per district, columns A1-A16.
+      - name: loan
+      - name: permanent_order
+      - name: trans

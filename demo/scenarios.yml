@@ -1,0 +1,31 @@
+# Each scenario simulates a pull request against dbt_project/.
+- name: status-relabel
+  description: Rename loan status label 'running_in_debt' to 'running_overdue' in staging.
+  edits:
+    - file: models/staging/stg_loans.sql
+      find: "when 'D' then 'running_in_debt'"
+      replace: "when 'D' then 'running_overdue'"
+
+- name: default-definition
+  description: Count only finished loans (B) as default, not running loans in debt (D).
+  edits:
+    - file: models/staging/stg_loans.sql
+      find: "status in ('B', 'D')             as is_default"
+      replace: "status = 'B'                     as is_default"
+
+- name: date-macro-refactor
+  description: Reimplement the YYMMDD date-parsing macro with strptime.
+  edits:
+    - file: macros/berka.sql
+      find: |-
+        make_date(1900 + cast(substr({{ col }}, 1, 2) as int),
+                      cast(substr({{ col }}, 3, 2) as int),
+                      cast(substr({{ col }}, 5, 2) as int))
+      replace: "cast(strptime('19' || substr({{ col }}, 1, 6), '%Y%m%d') as date)"
+
+- name: pii-leak
+  description: Expose the raw birth number (national ID) in dim_clients.
+  edits:
+    - file: models/marts/dim_clients.sql
+      find: "    c.client_id,\n"
+      replace: "    c.client_id,\n    c.birth_number,\n"

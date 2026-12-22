@@ -1,0 +1,12 @@
+berka:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', 'berka.duckdb') }}"
+      threads: 4
+      # Raw data lives in its own read-only database, shared by every build.
+      attach:
+        - path: "{{ env_var('BERKA_RAW_PATH', 'data/raw.duckdb') }}"
+          alias: raw
+          read_only: true

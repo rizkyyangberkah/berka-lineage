@@ -1,0 +1,54 @@
+# Column registry: the single source of truth for classification.
+# Label ROOT columns (dbt sources). Downstream columns inherit the most sensitive
+# upstream label through lineage. Lowering a label is only allowed in two ways:
+#   1. a transformation rule below (hashing, summarizing aggregates), or
+#   2. an explicit, reviewed entry for that derived column (see stg_clients).
+
+levels:            # ascending sensitivity
+  - PUBLIC
+  - INTERNAL
+  - CONFIDENTIAL   # business-sensitive: balances, amounts, pseudonymized keys
+  - PII            # personal data: birth date, sex, account numbers of individuals
+  - PII_SENSITIVE  # national identifiers (birth_number ~ NIK)
+
+default: INTERNAL
+
+propagation:
+  hashed: CONFIDENTIAL   # a hash of an ID is still a stable key, but not the ID itself
+  aggregated: INTERNAL   # only SUM/AVG/COUNT-style aggregates, and only in models with grain: aggregated
+
+columns:
+  # --- roots (raw source tables) ---
+  client:
+    birth_number: PII_SENSITIVE   # Czech "rodne cislo": encodes birth date and sex
+  trans:
+    account: PII                  # counterparty account number
+    amount: CONFIDENTIAL
+    balance: CONFIDENTIAL
+  permanent_order:
+    account_to: PII
+    amount: CONFIDENTIAL
+  loan:
+    amount: CONFIDENTIAL
+    payments: CONFIDENTIAL
+
+  # --- reviewed reclassifications ---
+  stg_clients:
+    birth_date: PII   # derived from birth_number, but no longer the identifier itself
+    sex: PII
+
+models:
+  dim_clients:
+    owner: data-platform
+    max_classification: PII
+  fct_loans:
+    owner: credit-risk
+    max_classification: PII
+  rpt_collections_worklist:
+    owner: collections-ops
+    max_classification: PII
+  rpt_regional_default_rate:
+    owner: risk-reporting
+    regulatory: true
+    grain: aggregated        # one row per region, no individual-level rows
+    max_classification: INTERNAL

@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: make lint test
+      # Downloaded files are cached; the key changes only if the pinned checksums change.
+      - uses: actions/cache@v4
+        with:
+          path: data/raw
+          key: berka-${{ hashFiles('data/berka.lock.json') }}
+      - run: make check
+      - run: make demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-reports
+          path: demo/output/

@@ -1,0 +1,25 @@
+name: berka
+version: "1.0.0"
+config-version: 2
+profile: berka
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Fixed observation date: the dataset ends on 1998-12-31.
+  observation_date: "1999-01-01"
+
+models:
+  berka:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+flags:
+  send_anonymous_usage_stats: false
