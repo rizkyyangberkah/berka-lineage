@@ -12,11 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout PR (head)
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           path: head
       - name: Checkout target branch (base)
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
