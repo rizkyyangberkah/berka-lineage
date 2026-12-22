@@ -16,7 +16,7 @@ jobs:
       - run: uv sync --frozen
       - run: make lint test
       # Downloaded files are cached; the key changes only if the pinned checksums change.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: data/raw
           key: berka-${{ hashFiles('data/berka.lock.json') }}

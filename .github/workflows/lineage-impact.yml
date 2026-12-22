@@ -21,7 +21,7 @@ jobs:
           ref: ${{ github.event.pull_request.base.sha }}
           path: base
       - uses: astral-sh/setup-uv@v6
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: head/data/raw
           key: berka-${{ hashFiles('head/data/berka.lock.json') }}
